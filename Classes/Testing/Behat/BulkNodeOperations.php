@@ -20,6 +20,7 @@ use Neos\ContentRepository\Core\Feature\NodeReferencing\Command\SetNodeReference
 use Neos\ContentRepository\Core\Feature\NodeReferencing\Dto\NodeReferencesForName;
 use Neos\ContentRepository\Core\Feature\NodeReferencing\Dto\NodeReferencesToWrite;
 use Neos\ContentRepository\Core\Feature\NodeReferencing\Dto\NodeReferenceToWrite;
+use Neos\ContentRepository\Core\Feature\SubtreeTagging\Command\TagSubtree;
 use Neos\ContentRepository\Core\Feature\SubtreeTagging\Dto\SubtreeTag;
 use Neos\ContentRepository\Core\NodeType\NodeTypeName;
 use Neos\ContentRepository\Core\Projection\ContentGraph\Filter\FindAncestorNodesFilter;
@@ -29,6 +30,7 @@ use Neos\ContentRepository\Core\Projection\ContentGraph\Filter\FindDescendantNod
 use Neos\ContentRepository\Core\Projection\ContentGraph\Filter\FindReferencesFilter;
 use Neos\ContentRepository\Core\Projection\ContentGraph\Filter\FindSubtreeFilter;
 use Neos\ContentRepository\Core\SharedModel\Node\NodeAggregateId;
+use Neos\ContentRepository\Core\SharedModel\Node\NodeVariantSelectionStrategy;
 use Neos\ContentRepository\Core\SharedModel\Node\ReferenceName;
 use Neos\Utility\Files;
 
@@ -60,6 +62,24 @@ trait BulkNodeOperations
             nodeNumber: $nodeNumber,
         );
         $commandRuntime = (int)((microtime(true) - $now) * 1000);
+
+        $addSubtreeTagRuntime = self::measureInMicroseconds(
+            function () use ($parentNodeAggregateId) {
+                foreach ([$parentNodeAggregateId . '-0', $parentNodeAggregateId] as $nodeAggregateIdToTag) {
+                    foreach (['something', 'disabled'] as $tag) {
+                        $this->requireCurrentContentRepository()->handle(
+                            TagSubtree::create(
+                                $this->requireCurrentWorkspaceName(),
+                                NodeAggregateId::fromString($nodeAggregateIdToTag),
+                                $this->requireCurrentDimensionSpacePoint(),
+                                NodeVariantSelectionStrategy::STRATEGY_ALL_VARIANTS,
+                                SubtreeTag::fromString($tag)
+                            )
+                        );
+                    }
+                }
+            }
+        );
 
         $nodeOnTwoLevelsAboveLeavesIfPossible = NodeAggregateId::fromString($parentNodeAggregateId . '-' . ($depth - min($depth, 2)));
         $nodeLevelTwo = NodeAggregateId::fromString($parentNodeAggregateId . '-2');
@@ -166,6 +186,7 @@ trait BulkNodeOperations
                     )
                 )
             ),
+            addSubtreeTagRuntime: $addSubtreeTagRuntime,
         );
 
         BenchmarkSampleStaticRegistry::addSample(
