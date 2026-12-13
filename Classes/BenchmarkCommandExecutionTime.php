@@ -12,6 +12,7 @@ final readonly class BenchmarkCommandExecutionTime
 {
     public function __construct(
         public int $moveNodeRuntime,
+        public int $addSubtreeTagRuntime,
     ) {
     }
 
@@ -20,6 +21,7 @@ final readonly class BenchmarkCommandExecutionTime
     {
         return new self(
             moveNodeRuntime: $array['moveNodeRuntime'],
+            addSubtreeTagRuntime: $array['addSubtreeTagRuntime'],
         );
     }
 
@@ -29,6 +31,7 @@ final readonly class BenchmarkCommandExecutionTime
     ): BenchmarkCommandExecutionTimeDiff {
         return new BenchmarkCommandExecutionTimeDiff(
             moveNodeRuntime: ValueDiff::calculate($firstSample->moveNodeRuntime, $secondSample->moveNodeRuntime),
+            addSubtreeTagRuntime: ValueDiff::calculate($firstSample->addSubtreeTagRuntime, $secondSample->addSubtreeTagRuntime),
         );
     }
 }
