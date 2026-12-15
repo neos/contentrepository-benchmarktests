@@ -11,6 +11,7 @@ final readonly class BenchmarkCommandExecutionTimeDiff
 {
     public function __construct(
         public ValueDiff $moveNodeRuntime,
+        public ?ValueDiff $moveLeafNodeRuntime,
     ) {
     }
 }

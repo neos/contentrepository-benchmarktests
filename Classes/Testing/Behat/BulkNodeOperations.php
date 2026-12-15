@@ -144,28 +144,30 @@ trait BulkNodeOperations
             ),
         );
 
-        // Create a target node to move to
-        $this->requireCurrentContentRepository()->handle(
-            CreateNodeAggregateWithNode::create(
-                workspaceName: $this->requireCurrentWorkspaceName(),
-                nodeAggregateId: NodeAggregateId::fromString($parentNodeAggregateId . '-move-target'),
-                nodeTypeName: NodeTypeName::fromString($nodeTypeName),
-                originDimensionSpacePoint: OriginDimensionSpacePoint::fromDimensionSpacePoint($this->requireCurrentDimensionSpacePoint()),
-                parentNodeAggregateId: NodeAggregateId::fromString($parentNodeAggregateId),
-            )
+        // Create two nodes next to the created tree: a target to move the whole tree to and a leaf node to be moved
+        $moveTarget = NodeAggregateId::fromString($parentNodeAggregateId . '-move-target');
+        $leafNode = NodeAggregateId::fromString($parentNodeAggregateId . '-move-leaf');
+        foreach ([$moveTarget, $leafNode] as $nodeAggregateId) {
+            $this->requireCurrentContentRepository()->handle(
+                CreateNodeAggregateWithNode::create(
+                    workspaceName: $this->requireCurrentWorkspaceName(),
+                    nodeAggregateId: $nodeAggregateId,
+                    nodeTypeName: NodeTypeName::fromString($nodeTypeName),
+                    originDimensionSpacePoint: OriginDimensionSpacePoint::fromDimensionSpacePoint($this->requireCurrentDimensionSpacePoint()),
+                    parentNodeAggregateId: NodeAggregateId::fromString($parentNodeAggregateId),
+                )
+            );
+        }
+        $deepestNode = NodeAggregateId::fromString($parentNodeAggregateId . '-' . $depth);
+        // The leaf node is moved first, as moving the tree would change the depth of its target
+        $moveLeafNodeRuntime = $this->measureMoveNodeInMicroseconds($leafNode, $deepestNode);
+        $moveNodeRuntime = $this->measureMoveNodeInMicroseconds(
+            NodeAggregateId::fromString($parentNodeAggregateId . '-0'),
+            $moveTarget
         );
         $commandExecutionTime = new BenchmarkCommandExecutionTime(
-            moveNodeRuntime: self::measureInMicroseconds(
-                fn () => $this->requireCurrentContentRepository()->handle(
-                    MoveNodeAggregate::create(
-                        workspaceName: $this->requireCurrentWorkspaceName(),
-                        dimensionSpacePoint: $this->requireCurrentDimensionSpacePoint(),
-                        nodeAggregateId: NodeAggregateId::fromString($parentNodeAggregateId . '-0'),
-                        relationDistributionStrategy: RelationDistributionStrategy::default(),
-                        newParentNodeAggregateId: NodeAggregateId::fromString($parentNodeAggregateId . '-move-target'),
-                    )
-                )
-            ),
+            moveNodeRuntime: $moveNodeRuntime,
+            moveLeafNodeRuntime: $moveLeafNodeRuntime,
         );
 
         BenchmarkSampleStaticRegistry::addSample(
@@ -178,6 +180,21 @@ trait BulkNodeOperations
                 subgraphQueryTime: $subgraphQueryTime,
                 contentGraphQueryTime: $contentGraphQueryTime,
                 commandExecutionTime: $commandExecutionTime,
+            )
+        );
+    }
+
+    private function measureMoveNodeInMicroseconds(NodeAggregateId $nodeAggregateId, NodeAggregateId $newParentNodeAggregateId): int
+    {
+        return self::measureInMicroseconds(
+            fn () => $this->requireCurrentContentRepository()->handle(
+                MoveNodeAggregate::create(
+                    workspaceName: $this->requireCurrentWorkspaceName(),
+                    dimensionSpacePoint: $this->requireCurrentDimensionSpacePoint(),
+                    nodeAggregateId: $nodeAggregateId,
+                    relationDistributionStrategy: RelationDistributionStrategy::default(),
+                    newParentNodeAggregateId: $newParentNodeAggregateId,
+                )
             )
         );
     }
